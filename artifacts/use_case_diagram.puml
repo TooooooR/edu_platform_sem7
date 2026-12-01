@@ -38,6 +38,7 @@ rectangle "Платформа онлайн-освіти" {
     usecase "Переглянути історію навчання" as UC_History
     usecase "Відстежити прогрес" as UC_Progress
     usecase "Переглянути\nрекомендовані курси" as UC_Recommend
+    usecase "Оцінити курс" as UC_Rate
   }
 
   package "Кабінет викладача" {
@@ -75,6 +76,7 @@ Student --> UC_Test
 Student --> UC_History
 Student --> UC_Progress
 Student --> UC_Recommend
+Student --> UC_Rate
 UC_Enroll ..> UC_Pay : <<include>>
 UC_Test <.. UC_Cert : <<extend>>\n(останній модуль)
 
