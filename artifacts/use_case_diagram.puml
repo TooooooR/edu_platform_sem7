@@ -1,0 +1,104 @@
+@startuml use_case_diagram
+title Use Case діаграма — Система онлайн-освіти (edu_platform_sem7)
+
+left to right direction
+skinparam packageStyle rectangle
+skinparam actorStyle awesome
+skinparam usecase {
+  BackgroundColor #F5F9FF
+  BorderColor #3A6EA5
+}
+
+actor "Гість" as Guest
+actor "Студент" as Student
+actor "Викладач" as Teacher
+actor "Адміністратор" as Admin
+
+' Студент може все, що й гість (переглядати каталог)
+Guest <|-- Student
+
+rectangle "Платформа онлайн-освіти" {
+
+  package "Каталог курсів" {
+    usecase "Переглянути каталог курсів" as UC_Catalog
+    usecase "Фільтрувати за категорією" as UC_FilterCat
+    usecase "Шукати за викладачем\nта рівнем складності" as UC_Search
+    usecase "Переглянути програму курсу" as UC_Preview
+    usecase "Зареєструватися" as UC_Register
+  }
+
+  usecase "Увійти в систему" as UC_Login
+
+  package "Навчання" {
+    usecase "Записатися на курс" as UC_Enroll
+    usecase "Оплатити курс\n(імітація)" as UC_Pay
+    usecase "Переглянути лекцію\nта матеріали" as UC_Lesson
+    usecase "Пройти тест модуля" as UC_Test
+    usecase "Отримати сертифікат" as UC_Cert
+    usecase "Переглянути історію навчання" as UC_History
+    usecase "Відстежити прогрес" as UC_Progress
+    usecase "Переглянути\nрекомендовані курси" as UC_Recommend
+  }
+
+  package "Кабінет викладача" {
+    usecase "Створити / редагувати курс" as UC_EditCourse
+    usecase "Керувати модулями\nта уроками" as UC_Modules
+    usecase "Створити тест модуля" as UC_CreateTest
+    usecase "Опублікувати курс" as UC_Publish
+    usecase "Перевірити тести студентів" as UC_Grade
+    usecase "Переглянути статистику\nуспішності студентів" as UC_Stats
+  }
+
+  package "Адміністрування" {
+    usecase "Керувати користувачами\nта ролями" as UC_Users
+    usecase "Керувати категоріями" as UC_Categories
+    usecase "Модерувати курси" as UC_Moderate
+    usecase "Переглянути звіти" as UC_Reports
+    usecase "Звіт: популярність курсів" as UC_RepPopular
+    usecase "Звіт: рейтинг викладачів" as UC_RepTeachers
+    usecase "Звіт: фінансові показники" as UC_RepFinance
+  }
+}
+
+' ---------- Гість ----------
+Guest --> UC_Catalog
+Guest --> UC_Preview
+Guest --> UC_Register
+UC_Catalog <.. UC_FilterCat : <<extend>>
+UC_Catalog <.. UC_Search : <<extend>>
+
+' ---------- Студент ----------
+Student --> UC_Login
+Student --> UC_Enroll
+Student --> UC_Lesson
+Student --> UC_Test
+Student --> UC_History
+Student --> UC_Progress
+Student --> UC_Recommend
+UC_Enroll ..> UC_Pay : <<include>>
+UC_Test <.. UC_Cert : <<extend>>\n(останній модуль)
+
+' ---------- Викладач ----------
+UC_Login <-- Teacher
+UC_EditCourse <-- Teacher
+UC_Modules <-- Teacher
+UC_Publish <-- Teacher
+UC_Grade <-- Teacher
+UC_Stats <-- Teacher
+UC_CreateTest ..> UC_Modules : <<extend>>
+
+' ---------- Адміністратор ----------
+UC_Login <-- Admin
+UC_Users <-- Admin
+UC_Categories <-- Admin
+UC_Moderate <-- Admin
+UC_Reports <-- Admin
+UC_RepPopular --|> UC_Reports
+UC_RepTeachers --|> UC_Reports
+UC_RepFinance --|> UC_Reports
+
+' ---------- Розкладка: блоки викладача/адміна праворуч від блоків студента ----------
+UC_Search -[hidden]-> UC_CreateTest
+UC_Pay -[hidden]-> UC_RepPopular
+
+@enduml
