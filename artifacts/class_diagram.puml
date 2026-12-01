@@ -1,0 +1,436 @@
+@startuml class_diagram
+title Діаграма класів — Система онлайн-освіти (edu_platform_sem7)
+
+skinparam classAttributeIconSize 0
+skinparam packageStyle rectangle
+skinparam shadowing false
+skinparam class {
+  BackgroundColor #FFFFFF
+  BorderColor #555555
+}
+hide empty members
+
+' Кольори GoF-патернів
+!define C_COMPOSITE #CFE2FF
+!define C_FACTORY   #F3D9B1
+!define C_STRATEGY  #C9F0C9
+!define C_OBSERVER  #F8C8DC
+!define C_TEMPLATE  #FFF3A3
+
+' =====================================================================
+package "users" {
+  enum Role {
+    STUDENT
+    TEACHER
+    ADMIN
+  }
+
+  class User {
+    +id: int
+    +email: str
+    +first_name: str
+    +last_name: str
+    +role: Role
+    +date_joined: datetime
+    +is_student(): bool
+    +is_teacher(): bool
+  }
+  User --> Role
+}
+
+' =====================================================================
+package "courses" {
+  class Category {
+    +id: int
+    +name: str
+    +slug: str
+  }
+
+  enum Level {
+    BEGINNER
+    INTERMEDIATE
+    ADVANCED
+  }
+
+  enum CourseStatus {
+    DRAFT
+    ON_REVIEW
+    PUBLISHED
+    REJECTED
+    ARCHIVED
+  }
+
+  ' ---------- Composite ----------
+  interface CourseComponent <<Composite: Component>> C_COMPOSITE {
+    +get_title(): str
+    +get_duration(): int
+    +get_progress(enrollment: Enrollment): float
+    +get_children(): list[CourseComponent]
+  }
+
+  class Course <<Composite: Composite>> C_COMPOSITE {
+    +id: int
+    +title: str
+    +description: str
+    +level: Level
+    +price: Decimal
+    +status: CourseStatus
+    +teacher: User
+    +category: Category
+    +created_at: datetime
+    +submit_for_review(): void
+    +approve(): void
+    +reject(reason: str): void
+  }
+
+  class Module <<Composite: Composite>> C_COMPOSITE {
+    +id: int
+    +course: Course
+    +title: str
+    +order: int
+  }
+
+  ' ---------- Factory Method (продукти) ----------
+  abstract class Lesson <<Composite: Leaf>> <<Factory: Product>> C_FACTORY {
+    +id: int
+    +module: Module
+    +title: str
+    +order: int
+    +duration_min: int
+    +{abstract} get_content(): dict
+  }
+
+  class VideoLesson <<ConcreteProduct>> C_FACTORY {
+    +video_url: str
+    +get_content(): dict
+  }
+  class TextLesson <<ConcreteProduct>> C_FACTORY {
+    +body: str
+    +get_content(): dict
+  }
+  class FileLesson <<ConcreteProduct>> C_FACTORY {
+    +file: File
+    +get_content(): dict
+  }
+
+  ' ---------- Factory Method (творці) ----------
+  abstract class LessonFactory <<Factory: Creator>> C_FACTORY {
+    +add_lesson(module: Module, data: dict): Lesson
+    #{abstract} create_lesson(module: Module, data: dict): Lesson
+  }
+  class VideoLessonFactory <<ConcreteCreator>> C_FACTORY {
+    #create_lesson(module, data): VideoLesson
+  }
+  class TextLessonFactory <<ConcreteCreator>> C_FACTORY {
+    #create_lesson(module, data): TextLesson
+  }
+  class FileLessonFactory <<ConcreteCreator>> C_FACTORY {
+    #create_lesson(module, data): FileLesson
+  }
+
+  ' ---------- Тести модулів ----------
+  enum GradingMode {
+    AUTO
+    MANUAL
+  }
+
+  enum QuestionType {
+    SINGLE
+    MULTIPLE
+    OPEN
+  }
+
+  class Quiz <<Composite: Leaf>> <<Strategy: Context>> C_COMPOSITE {
+    +id: int
+    +module: Module
+    +title: str
+    +pass_score: int
+    +grading_mode: GradingMode
+    +get_grading_strategy(): GradingStrategy
+    +grade(attempt: QuizAttempt): void
+  }
+
+  class Question {
+    +id: int
+    +quiz: Quiz
+    +text: str
+    +type: QuestionType
+    +points: int
+  }
+
+  class AnswerOption {
+    +id: int
+    +question: Question
+    +text: str
+    +is_correct: bool
+  }
+
+  ' ---------- Strategy ----------
+  interface GradingStrategy <<Strategy>> C_STRATEGY {
+    +grade(attempt: QuizAttempt): void
+  }
+  class AutoGradingStrategy <<ConcreteStrategy>> C_STRATEGY {
+    +grade(attempt: QuizAttempt): void
+  }
+  class ManualGradingStrategy <<ConcreteStrategy>> C_STRATEGY {
+    +grade(attempt: QuizAttempt): void
+  }
+
+  class CourseService {
+    +create_course(teacher: User, data: dict): Course
+    +add_module(course: Course, title: str): Module
+    +add_lesson(module: Module, lesson_type: str, data: dict): Lesson
+    +add_quiz(module: Module, data: dict): Quiz
+    +submit_for_review(course: Course): void
+    -get_factory(lesson_type: str): LessonFactory
+  }
+}
+
+' =====================================================================
+package "learning" {
+  enum EnrollmentStatus {
+    ACTIVE
+    COMPLETED
+  }
+
+  enum AttemptStatus {
+    PENDING_REVIEW
+    PASSED
+    FAILED
+  }
+
+  class Enrollment {
+    +id: int
+    +student: User
+    +course: Course
+    +status: EnrollmentStatus
+    +progress: float
+    +enrolled_at: datetime
+    +completed_at: datetime
+  }
+
+  class LessonProgress {
+    +id: int
+    +enrollment: Enrollment
+    +lesson: Lesson
+    +completed_at: datetime
+  }
+
+  class QuizAttempt {
+    +id: int
+    +quiz: Quiz
+    +student: User
+    +score: int
+    +status: AttemptStatus
+    +submitted_at: datetime
+    +reviewed_by: User
+  }
+
+  class StudentAnswer {
+    +id: int
+    +attempt: QuizAttempt
+    +question: Question
+    +selected_options: list[AnswerOption]
+    +text_answer: str
+    +awarded_points: int
+  }
+
+  class Certificate {
+    +id: int
+    +enrollment: Enrollment
+    +number: str
+    +issued_at: datetime
+  }
+
+  class Review {
+    +id: int
+    +student: User
+    +course: Course
+    +rating: int
+    +comment: str
+  }
+
+  ' ---------- Observer ----------
+  class LearningEvent {
+    +type: str
+    +enrollment: Enrollment
+    +payload: dict
+  }
+
+  class LearningEventPublisher <<Observer: Subject>> C_OBSERVER {
+    -observers: list[LearningObserver]
+    +subscribe(observer: LearningObserver): void
+    +unsubscribe(observer: LearningObserver): void
+    +notify(event: LearningEvent): void
+  }
+
+  interface LearningObserver <<Observer>> C_OBSERVER {
+    +update(event: LearningEvent): void
+  }
+  class ProgressObserver <<ConcreteObserver>> C_OBSERVER {
+    +update(event: LearningEvent): void
+  }
+  class CertificateObserver <<ConcreteObserver>> C_OBSERVER {
+    +update(event: LearningEvent): void
+  }
+  class NotificationObserver <<ConcreteObserver>> C_OBSERVER {
+    +update(event: LearningEvent): void
+  }
+
+  class LearningService {
+    +complete_lesson(enrollment: Enrollment, lesson: Lesson): void
+    +submit_quiz(student: User, quiz: Quiz, answers: list): QuizAttempt
+    +review_attempt(teacher: User, attempt: QuizAttempt, points: dict): void
+  }
+
+  class EnrollmentService {
+    +enroll(student: User, course: Course): Enrollment
+  }
+
+  class RecommendationService {
+    +recommend_for(student: User, limit: int): list[Course]
+  }
+}
+
+' =====================================================================
+package "payments" {
+  class Payment {
+    +id: int
+    +student: User
+    +course: Course
+    +amount: Decimal
+    +status: str
+    +transaction_id: str
+    +created_at: datetime
+  }
+
+  class PaymentService {
+    +process_payment(student: User, course: Course): Payment
+  }
+}
+
+' =====================================================================
+package "reports" {
+  class Report {
+    +title: str
+    +columns: list[str]
+    +rows: list[list]
+    +generated_at: datetime
+  }
+
+  abstract class ReportGenerator <<Template Method: AbstractClass>> C_TEMPLATE {
+    +generate(date_from: date, date_to: date): Report
+    #{abstract} get_title(): str
+    #{abstract} collect_data(date_from, date_to): QuerySet
+    #{abstract} aggregate(data: QuerySet): list[list]
+    #build_report(rows: list[list]): Report
+  }
+
+  class CoursePopularityReport <<ConcreteClass>> C_TEMPLATE
+  class TeacherRatingReport <<ConcreteClass>> C_TEMPLATE
+  class RevenueReport <<ConcreteClass>> C_TEMPLATE
+  class StudentPerformanceReport <<ConcreteClass>> C_TEMPLATE
+
+  class ReportService {
+    -generators: dict[str, ReportGenerator]
+    +get_report(report_type: str, date_from: date, date_to: date): Report
+  }
+}
+
+' =====================================================================
+' Зв'язки
+
+' users / courses
+Course "0..*" --> "1" User : teacher
+Course "0..*" --> "1" Category
+Course --> Level
+Course --> CourseStatus
+
+' Composite
+CourseComponent <|.. Course
+CourseComponent <|.. Module
+CourseComponent <|.. Lesson
+CourseComponent <|.. Quiz
+Course "1" *-- "1..*" Module : modules
+Module "1" *-- "0..*" Lesson : lessons
+Module "1" *-- "0..1" Quiz : quiz
+
+' Factory Method
+Lesson <|-- VideoLesson
+Lesson <|-- TextLesson
+Lesson <|-- FileLesson
+LessonFactory <|-- VideoLessonFactory
+LessonFactory <|-- TextLessonFactory
+LessonFactory <|-- FileLessonFactory
+LessonFactory ..> Lesson : creates
+CourseService ..> LessonFactory : uses
+
+' Quiz
+Quiz "1" *-- "1..*" Question
+Question "1" *-- "0..*" AnswerOption
+Question --> QuestionType
+Quiz --> GradingMode
+
+' Strategy
+Quiz o--> GradingStrategy : strategy
+GradingStrategy <|.. AutoGradingStrategy
+GradingStrategy <|.. ManualGradingStrategy
+
+' learning
+Enrollment "0..*" --> "1" User : student
+Enrollment "0..*" --> "1" Course
+Enrollment --> EnrollmentStatus
+Enrollment "1" *-- "0..*" LessonProgress
+Enrollment "1" -- "0..1" Certificate
+QuizAttempt "0..*" --> "1" Quiz
+QuizAttempt --> AttemptStatus
+QuizAttempt "1" *-- "1..*" StudentAnswer
+Review "0..*" --> "1" Course
+
+' Observer
+LearningEventPublisher o--> "0..*" LearningObserver : observers
+LearningObserver <|.. ProgressObserver
+LearningObserver <|.. CertificateObserver
+LearningObserver <|.. NotificationObserver
+LearningEventPublisher ..> LearningEvent
+CertificateObserver ..> Certificate : creates
+ProgressObserver ..> Enrollment : updates progress
+
+' Services
+LearningService --> LearningEventPublisher : notify
+LearningService ..> Quiz : grade()
+EnrollmentService --> PaymentService
+EnrollmentService ..> Enrollment : creates
+PaymentService ..> Payment : creates
+Payment "0..*" --> "1" Course
+RecommendationService ..> Course
+
+' Template Method
+ReportGenerator <|-- CoursePopularityReport
+ReportGenerator <|-- TeacherRatingReport
+ReportGenerator <|-- RevenueReport
+ReportGenerator <|-- StudentPerformanceReport
+ReportGenerator ..> Report : builds
+ReportService o--> "1..*" ReportGenerator : generators
+
+' Звідки звіти беруть дані (collect_data)
+CoursePopularityReport ..> Enrollment : reads
+CoursePopularityReport ..> Review : reads
+TeacherRatingReport ..> Course : reads
+TeacherRatingReport ..> Review : reads
+TeacherRatingReport ..> Enrollment : reads
+RevenueReport ..> Payment : reads
+StudentPerformanceReport ..> QuizAttempt : reads
+StudentPerformanceReport ..> LessonProgress : reads
+
+' Легенда
+legend right
+  |= Колір |= GoF-патерн |
+  |<back:#CFE2FF>      </back>| Composite (структура курсу) |
+  |<back:#F3D9B1>      </back>| Factory Method (типи уроків) |
+  |<back:#C9F0C9>      </back>| Strategy (оцінювання тестів) |
+  |<back:#F8C8DC>      </back>| Observer (події навчання) |
+  |<back:#FFF3A3>      </back>| Template Method (звіти) |
+endlegend
+
+@enduml
