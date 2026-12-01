@@ -1,0 +1,36 @@
+# Claude Code (локальні файли, не для репозиторію)
+CLAUDE.md
+CLAUDE.local.md
+.claude/
+
+# Python / Django
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+env/
+*.sqlite3
+db.sqlite3
+media/
+staticfiles/
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Секрети та змінні оточення
+.env
+.env.*
+!.env.example
+
+# Node / React
+node_modules/
+dist/
+build/
+*.log
+npm-debug.log*
+
+# IDE / ОС
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
