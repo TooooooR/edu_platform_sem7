@@ -83,3 +83,37 @@ class TemplateMethodTests(TestCase):
     def test_unknown_report(self):
         with self.assertRaises(DomainError):
             self.service.get_report('weather')
+
+
+class ReportApiTests(TestCase):
+    def setUp(self):
+        from rest_framework.test import APIClient
+        self.client = APIClient()
+        teacher = make_user('teacher@test.local', User.Role.TEACHER)
+        student = make_user('student@test.local')
+        course = make_course(teacher, price=1200, modules=1)
+        EnrollmentService().enroll(student, course)
+        self.teacher, self.student = teacher, student
+        self.admin = make_user('admin@test.local', User.Role.ADMIN)
+
+    def test_admin_gets_reports(self):
+        self.client.force_authenticate(self.admin)
+        types = [r['type'] for r in self.client.get('/api/reports/').data]
+        self.assertEqual(types, ['popularity', 'teachers', 'revenue', 'performance'])
+        revenue = self.client.get('/api/reports/revenue/?date_from=2020-01-01').data
+        self.assertEqual(revenue['rows'][-1], ['Разом', '', 1, 1200.0])
+        self.assertEqual(self.client.get('/api/reports/weather/').status_code, 400)
+        bad_period = self.client.get('/api/reports/revenue/?date_from=2025-02-01&date_to=2025-01-01')
+        self.assertEqual(bad_period.status_code, 400)
+
+    def test_reports_are_admin_only(self):
+        self.client.force_authenticate(self.teacher)
+        self.assertEqual(self.client.get('/api/reports/revenue/').status_code, 403)
+        self.client.force_authenticate(self.student)
+        self.assertEqual(self.client.get('/api/reports/').status_code, 403)
+
+    def test_teacher_stats(self):
+        self.client.force_authenticate(self.teacher)
+        stats = self.client.get('/api/teacher/stats/').data
+        self.assertEqual(stats['title'], 'Успішність студентів')
+        self.assertEqual(stats['rows'][0][:2], ['Test course', 1])
