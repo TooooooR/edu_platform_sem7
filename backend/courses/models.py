@@ -1,7 +1,10 @@
 from django.conf import settings
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
+from django.core.exceptions import ObjectDoesNotExist
 from django.utils import timezone
+
+from .composite import CompositeComponent, CourseComponent
 
 
 class Category(models.Model):
@@ -17,7 +20,9 @@ class Category(models.Model):
         return self.name
 
 
-class Course(models.Model):
+class Course(CompositeComponent, models.Model):
+    """Composite: root of the course tree."""
+
     class Level(models.TextChoices):
         BEGINNER = 'beginner', 'Початковий'
         INTERMEDIATE = 'intermediate', 'Середній'
@@ -54,6 +59,13 @@ class Course(models.Model):
     def __str__(self):
         return self.title
 
+    # ---- Composite ----
+    def get_title(self) -> str:
+        return self.title
+
+    def get_children(self) -> list[CourseComponent]:
+        return list(self.modules.all())
+
     # ---- moderation workflow: DRAFT/REJECTED -> ON_REVIEW -> PUBLISHED / REJECTED ----
     def submit_for_review(self):
         if self.status not in (self.Status.DRAFT, self.Status.REJECTED):
@@ -77,7 +89,9 @@ class Course(models.Model):
         self.save(update_fields=['status', 'rejection_reason', 'updated_at'])
 
 
-class Module(models.Model):
+class Module(CompositeComponent, models.Model):
+    """Composite: a node whose children are lessons and the module quiz."""
+
     course = models.ForeignKey(Course, on_delete=models.CASCADE,
                                related_name='modules', verbose_name='курс')
     title = models.CharField('назва', max_length=200)
@@ -92,9 +106,23 @@ class Module(models.Model):
     def __str__(self):
         return f'{self.course} — {self.order}. {self.title}'
 
+    # ---- Composite ----
+    def get_title(self) -> str:
+        return self.title
 
-class Lesson(models.Model):
-    """Base lesson. Concrete content lives in VideoLesson / TextLesson / FileLesson
+    def get_children(self) -> list[CourseComponent]:
+        children: list[CourseComponent] = list(self.lessons.all())
+        try:
+            children.append(self.quiz)
+        except ObjectDoesNotExist:
+            pass
+        return children
+
+
+class Lesson(CourseComponent, models.Model):
+    """Composite: leaf.  Factory Method: product (created by LessonFactory subclasses).
+
+    Base lesson. Concrete content lives in VideoLesson / TextLesson / FileLesson
     (Django multi-table inheritance: one shared table + one table per type)."""
 
     class LessonType(models.TextChoices):
@@ -125,6 +153,29 @@ class Lesson(models.Model):
             self.lesson_type = self.TYPE
         super().save(*args, **kwargs)
 
+    # ---- Composite (leaf) ----
+    def get_title(self) -> str:
+        return self.title
+
+    def get_duration(self) -> int:
+        return self.duration_min
+
+    def get_progress(self, enrollment) -> float:
+        return 1.0 if self.pk in enrollment.completed_lesson_ids else 0.0
+
+    # ---- Factory Method product ----
+    def as_concrete(self) -> 'Lesson':
+        """Return the VideoLesson / TextLesson / FileLesson behind a base Lesson row."""
+        if type(self) is not Lesson:
+            return self
+        return getattr(self, f'{self.lesson_type}lesson')
+
+    def get_content(self) -> dict:
+        concrete = self.as_concrete()
+        if concrete is self:
+            raise NotImplementedError('Concrete lesson types must implement get_content()')
+        return concrete.get_content()
+
 
 class VideoLesson(Lesson):
     TYPE = Lesson.LessonType.VIDEO
@@ -134,6 +185,9 @@ class VideoLesson(Lesson):
     class Meta:
         verbose_name = 'відеоурок'
         verbose_name_plural = 'відеоуроки'
+
+    def get_content(self) -> dict:
+        return {'type': self.lesson_type, 'video_url': self.video_url}
 
 
 class TextLesson(Lesson):
@@ -145,6 +199,9 @@ class TextLesson(Lesson):
         verbose_name = 'текстовий урок'
         verbose_name_plural = 'текстові уроки'
 
+    def get_content(self) -> dict:
+        return {'type': self.lesson_type, 'body': self.body}
+
 
 class FileLesson(Lesson):
     TYPE = Lesson.LessonType.FILE
@@ -155,9 +212,15 @@ class FileLesson(Lesson):
         verbose_name = 'урок-файл'
         verbose_name_plural = 'уроки-файли'
 
+    def get_content(self) -> dict:
+        return {'type': self.lesson_type, 'file_url': self.file.url if self.file else '',
+                'file_name': self.file.name.rsplit('/', 1)[-1] if self.file else ''}
 
-class Quiz(models.Model):
-    """Test at the end of a module (one per module)."""
+
+class Quiz(CourseComponent, models.Model):
+    """Test at the end of a module (one per module).
+
+    Composite: leaf.  Strategy: context (delegates grading to a GradingStrategy)."""
 
     class GradingMode(models.TextChoices):
         AUTO = 'auto', 'Автоматична перевірка'
@@ -177,6 +240,29 @@ class Quiz(models.Model):
 
     def __str__(self):
         return self.title
+
+    # ---- Composite (leaf) ----
+    MINUTES_PER_QUESTION = 2
+
+    def get_title(self) -> str:
+        return self.title
+
+    def get_duration(self) -> int:
+        return self.questions.count() * self.MINUTES_PER_QUESTION
+
+    def get_progress(self, enrollment) -> float:
+        return 1.0 if self.pk in enrollment.passed_quiz_ids else 0.0
+
+    # ---- Strategy (context) ----
+    def get_grading_strategy(self):
+        from learning.grading import get_grading_strategy  # lazy import: learning depends on courses
+        return get_grading_strategy(self.grading_mode)
+
+    def get_max_score(self) -> int:
+        return sum(question.points for question in self.questions.all())
+
+    def grade(self, attempt) -> None:
+        self.get_grading_strategy().grade(attempt)
 
 
 class Question(models.Model):

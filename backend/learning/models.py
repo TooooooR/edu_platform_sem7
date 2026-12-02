@@ -1,6 +1,7 @@
 from django.conf import settings
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
+from django.utils.functional import cached_property
 
 from courses.models import AnswerOption, Course, Lesson, Question, Quiz
 
@@ -31,6 +32,28 @@ class Enrollment(models.Model):
 
     def __str__(self):
         return f'{self.student} → {self.course}'
+
+    # Data used by the Composite leaves (Lesson / Quiz) to compute progress.
+    # Cached so that walking the whole course tree costs only two queries.
+    @cached_property
+    def completed_lesson_ids(self) -> set[int]:
+        return set(self.lesson_progress.values_list('lesson_id', flat=True))
+
+    @cached_property
+    def passed_quiz_ids(self) -> set[int]:
+        return set(QuizAttempt.objects.filter(
+            student_id=self.student_id, quiz__module__course_id=self.course_id,
+            status=QuizAttempt.Status.PASSED,
+        ).values_list('quiz_id', flat=True))
+
+    def reset_progress_cache(self) -> None:
+        for name in ('completed_lesson_ids', 'passed_quiz_ids'):
+            self.__dict__.pop(name, None)
+
+    def calculate_progress(self) -> float:
+        """Progress in percent, computed over the course tree (Composite)."""
+        self.reset_progress_cache()
+        return round(self.course.get_progress(self) * 100, 1)
 
 
 class LessonProgress(models.Model):
