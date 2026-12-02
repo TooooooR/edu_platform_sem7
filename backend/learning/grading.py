@@ -11,6 +11,8 @@ its `grading_mode` and calls `strategy.grade(attempt)`:
 
 from abc import ABC, abstractmethod
 
+from django.db.models import Sum
+
 from courses.models import Question, Quiz
 
 from .models import QuizAttempt, StudentAnswer
@@ -24,9 +26,15 @@ def score_closed_answer(answer: StudentAnswer) -> int:
     return question.points if selected and selected == correct else 0
 
 
+def awarded_total(attempt: QuizAttempt) -> int:
+    # always query the database: attempt.answers may hold a stale prefetch cache
+    total = StudentAnswer.objects.filter(attempt=attempt).aggregate(total=Sum('awarded_points'))['total']
+    return total or 0
+
+
 def finalize_attempt(attempt: QuizAttempt) -> None:
     """Sum the awarded points and decide PASSED / FAILED by the quiz pass score."""
-    attempt.score = sum(answer.awarded_points or 0 for answer in attempt.answers.all())
+    attempt.score = awarded_total(attempt)
     attempt.max_score = attempt.quiz.get_max_score()
     passed = attempt.percent >= attempt.quiz.pass_score
     attempt.status = QuizAttempt.Status.PASSED if passed else QuizAttempt.Status.FAILED
@@ -67,7 +75,7 @@ class ManualGradingStrategy(GradingStrategy):
             answer.save(update_fields=['awarded_points'])
 
         if has_open:
-            attempt.score = sum(answer.awarded_points or 0 for answer in attempt.answers.all())
+            attempt.score = awarded_total(attempt)
             attempt.max_score = attempt.quiz.get_max_score()
             attempt.status = QuizAttempt.Status.PENDING_REVIEW
         else:

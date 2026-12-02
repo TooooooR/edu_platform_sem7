@@ -6,6 +6,7 @@ Sensitive and environment-specific values are read from the `.env` file
 """
 
 import os
+import sys
 from datetime import timedelta
 from pathlib import Path
 
@@ -109,6 +110,10 @@ else:
 # --------------------------------------------------------------------------
 AUTH_USER_MODEL = 'users.User'
 
+# Fast (insecure) hashing only while running tests: `manage.py test`
+if 'test' in sys.argv:
+    PASSWORD_HASHERS = ['django.contrib.auth.hashers.MD5PasswordHasher']
+
 AUTH_PASSWORD_VALIDATORS = [
     {'NAME': 'django.contrib.auth.password_validation.UserAttributeSimilarityValidator'},
     {'NAME': 'django.contrib.auth.password_validation.MinimumLengthValidator'},
@@ -135,6 +140,7 @@ REST_FRAMEWORK = {
     'DEFAULT_PAGINATION_CLASS': 'rest_framework.pagination.PageNumberPagination',
     'PAGE_SIZE': 12,
     'DEFAULT_SCHEMA_CLASS': 'drf_spectacular.openapi.AutoSchema',
+    'EXCEPTION_HANDLER': 'common.api.exception_handler',
 }
 
 SIMPLE_JWT = {
@@ -146,6 +152,13 @@ SPECTACULAR_SETTINGS = {
     'TITLE': 'edu_platform_sem7 API',
     'DESCRIPTION': 'REST API системи онлайн-освіти (курси)',
     'VERSION': '1.0.0',
+    'COMPONENT_SPLIT_REQUEST': True,  # proper file upload fields in Swagger
+    'ENUM_NAME_OVERRIDES': {
+        'CourseStatusEnum': 'courses.models.Course.Status',
+        'EnrollmentStatusEnum': 'learning.models.Enrollment.Status',
+        'AttemptStatusEnum': 'learning.models.QuizAttempt.Status',
+        'PaymentStatusEnum': 'payments.models.Payment.Status',
+    },
 }
 
 # React dev server (Vite)

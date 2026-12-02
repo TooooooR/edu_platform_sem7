@@ -68,4 +68,4 @@ def get_lesson_factory(lesson_type: str) -> LessonFactory:
     try:
         return LESSON_FACTORIES[lesson_type]()
     except KeyError:
-        raise DomainError(f'Unknown lesson type: {lesson_type}') from None
+        raise DomainError(f'Невідомий тип уроку: {lesson_type}') from None

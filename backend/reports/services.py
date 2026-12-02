@@ -23,5 +23,5 @@ class ReportService:
         try:
             generator_class = self.generators[report_type]
         except KeyError:
-            raise DomainError(f'Unknown report type: {report_type}') from None
+            raise DomainError(f'Невідомий тип звіту: {report_type}') from None
         return generator_class(**options).generate(date_from, date_to)

@@ -69,21 +69,21 @@ class Course(CompositeComponent, models.Model):
     # ---- moderation workflow: DRAFT/REJECTED -> ON_REVIEW -> PUBLISHED / REJECTED ----
     def submit_for_review(self):
         if self.status not in (self.Status.DRAFT, self.Status.REJECTED):
-            raise ValueError('Only a draft or rejected course can be submitted for review')
+            raise ValueError('На модерацію можна надіслати лише чернетку або відхилений курс')
         self.status = self.Status.ON_REVIEW
         self.rejection_reason = ''
         self.save(update_fields=['status', 'rejection_reason', 'updated_at'])
 
     def approve(self):
         if self.status != self.Status.ON_REVIEW:
-            raise ValueError('Only a course on review can be approved')
+            raise ValueError('Схвалити можна лише курс, що перебуває на модерації')
         self.status = self.Status.PUBLISHED
         self.published_at = timezone.now()
         self.save(update_fields=['status', 'published_at', 'updated_at'])
 
     def reject(self, reason: str):
         if self.status != self.Status.ON_REVIEW:
-            raise ValueError('Only a course on review can be rejected')
+            raise ValueError('Відхилити можна лише курс, що перебуває на модерації')
         self.status = self.Status.REJECTED
         self.rejection_reason = reason
         self.save(update_fields=['status', 'rejection_reason', 'updated_at'])

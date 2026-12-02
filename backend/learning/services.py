@@ -10,7 +10,7 @@ from payments.services import PaymentService
 
 from .events import EventType, LearningEvent, LearningEventPublisher, learning_publisher
 from .grading import finalize_attempt
-from .models import Enrollment, LessonProgress, QuizAttempt, StudentAnswer
+from .models import Enrollment, LessonProgress, QuizAttempt, Review, StudentAnswer
 
 ATTEMPT_EVENTS = {
     QuizAttempt.Status.PASSED: EventType.QUIZ_PASSED,
@@ -23,7 +23,7 @@ def get_enrollment(student, course: Course) -> Enrollment:
     try:
         return Enrollment.objects.select_related('course', 'student').get(student=student, course=course)
     except Enrollment.DoesNotExist:
-        raise AccessDenied('You are not enrolled in this course') from None
+        raise AccessDenied('Ви не записані на цей курс') from None
 
 
 class EnrollmentService:
@@ -34,11 +34,11 @@ class EnrollmentService:
     @transaction.atomic
     def enroll(self, student, course: Course) -> Enrollment:
         if not student.is_student:
-            raise AccessDenied('Only students can enroll in courses')
+            raise AccessDenied('Записуватися на курси можуть лише студенти')
         if course.status != Course.Status.PUBLISHED:
-            raise DomainError('The course is not published')
+            raise DomainError('Курс не опублікований')
         if Enrollment.objects.filter(student=student, course=course).exists():
-            raise DomainError('You are already enrolled in this course')
+            raise DomainError('Ви вже записані на цей курс')
 
         if course.price > 0:
             self.payment_service.process_payment(student, course)
@@ -63,7 +63,7 @@ class LearningService:
         enrollment = get_enrollment(student, quiz.module.course)
         if QuizAttempt.objects.filter(student=student, quiz=quiz,
                                       status=QuizAttempt.Status.PENDING_REVIEW).exists():
-            raise DomainError('Your previous attempt is still waiting for review')
+            raise DomainError('Попередня спроба ще очікує перевірки викладачем')
 
         attempt = QuizAttempt.objects.create(quiz=quiz, student=student)
         for question in quiz.questions.prefetch_related('options'):
@@ -83,17 +83,17 @@ class LearningService:
         """points: {question_id: awarded_points} for the open questions of the attempt."""
         course = attempt.quiz.module.course
         if course.teacher_id != teacher.pk:
-            raise AccessDenied('Only the course teacher can review this attempt')
+            raise AccessDenied('Перевіряти спробу може лише викладач курсу')
         if attempt.status != QuizAttempt.Status.PENDING_REVIEW:
-            raise DomainError('This attempt has already been graded')
+            raise DomainError('Цю спробу вже оцінено')
 
         for answer in attempt.answers.select_related('question'):
             if answer.question.type != Question.QuestionType.OPEN:
                 continue
             value = points.get(answer.question_id, points.get(str(answer.question_id)))
             if value is None or not 0 <= int(value) <= answer.question.points:
-                raise DomainError(f'Points for question {answer.question_id} must be '
-                                  f'between 0 and {answer.question.points}')
+                raise DomainError(f'Бали за питання {answer.question_id} мають бути '
+                                  f'від 0 до {answer.question.points}')
             answer.awarded_points = int(value)
             answer.save(update_fields=['awarded_points'])
 
@@ -103,6 +103,12 @@ class LearningService:
         attempt.save()
         self._notify_attempt(attempt, get_enrollment(attempt.student, course))
         return attempt
+
+    def rate_course(self, student, course: Course, rating: int, comment: str = '') -> Review:
+        get_enrollment(student, course)
+        if Review.objects.filter(student=student, course=course).exists():
+            raise DomainError('Ви вже залишили відгук про цей курс')
+        return Review.objects.create(student=student, course=course, rating=rating, comment=comment)
 
     def _notify_attempt(self, attempt: QuizAttempt, enrollment: Enrollment) -> None:
         self.publisher.notify(LearningEvent(ATTEMPT_EVENTS[attempt.status], enrollment,
