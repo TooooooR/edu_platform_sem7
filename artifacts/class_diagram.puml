@@ -4,9 +4,15 @@ title Діаграма класів — Система онлайн-освіти
 skinparam classAttributeIconSize 0
 skinparam packageStyle rectangle
 skinparam shadowing false
+skinparam nodesep 40
+skinparam ranksep 60
 skinparam class {
   BackgroundColor #FFFFFF
   BorderColor #555555
+}
+skinparam note {
+  BackgroundColor #FAFAFA
+  BorderColor #999999
 }
 hide empty members
 
@@ -16,6 +22,20 @@ hide empty members
 !define C_STRATEGY  #C9F0C9
 !define C_OBSERVER  #F8C8DC
 !define C_TEMPLATE  #FFF3A3
+
+' =====================================================================
+package "common" {
+  class DomainError <<exception>>
+  class AccessDenied <<exception>>
+  DomainError <|-- AccessDenied
+  note bottom of AccessDenied
+    Сервіси (CourseService, LearningService,
+    EnrollmentService, ReportService) кидають
+    DomainError / AccessDenied; API-шар
+    перетворює їх у HTTP 400 / 403
+  end note
+
+}
 
 ' =====================================================================
 package "users" {
@@ -32,8 +52,10 @@ package "users" {
     +last_name: str
     +role: Role
     +date_joined: datetime
-    +is_student(): bool
-    +is_teacher(): bool
+    +is_student: bool
+    +is_teacher: bool
+    +is_admin: bool
+    +get_full_name(): str
   }
   User --> Role
 }
@@ -61,33 +83,52 @@ package "courses" {
   }
 
   ' ---------- Composite ----------
-  interface CourseComponent <<Composite: Component>> C_COMPOSITE {
-    +get_title(): str
-    +get_duration(): int
-    +get_progress(enrollment: Enrollment): float
+  abstract class CourseComponent <<Composite: Component>> C_COMPOSITE {
+    +{abstract} get_title(): str
+    +{abstract} get_duration(): int
+    +{abstract} get_progress(enrollment: Enrollment): float
     +get_children(): list[CourseComponent]
   }
 
-  class Course <<Composite: Composite>> C_COMPOSITE {
+  abstract class CompositeComponent <<Composite: Composite>> C_COMPOSITE {
+    +get_duration(): int
+    +get_progress(enrollment: Enrollment): float
+  }
+
+  class Course <<Composite>> C_COMPOSITE {
     +id: int
     +title: str
     +description: str
     +level: Level
     +price: Decimal
     +status: CourseStatus
+    +rejection_reason: str
     +teacher: User
     +category: Category
     +created_at: datetime
+    +updated_at: datetime
+    +published_at: datetime
+    +get_title(): str
+    +get_children(): list[Module]
     +submit_for_review(): void
     +approve(): void
     +reject(reason: str): void
   }
 
-  class Module <<Composite: Composite>> C_COMPOSITE {
+  class Module <<Composite>> C_COMPOSITE {
     +id: int
     +course: Course
     +title: str
+    +description: str
     +order: int
+    +get_title(): str
+    +get_children(): list[CourseComponent]
+  }
+
+  enum LessonType {
+    VIDEO
+    TEXT
+    FILE
   }
 
   ' ---------- Factory Method (продукти) ----------
@@ -97,6 +138,10 @@ package "courses" {
     +title: str
     +order: int
     +duration_min: int
+    +lesson_type: LessonType
+    +get_duration(): int
+    +get_progress(enrollment: Enrollment): float
+    +as_concrete(): Lesson
     +{abstract} get_content(): dict
   }
 
@@ -117,6 +162,7 @@ package "courses" {
   abstract class LessonFactory <<Factory: Creator>> C_FACTORY {
     +add_lesson(module: Module, data: dict): Lesson
     #{abstract} create_lesson(module: Module, data: dict): Lesson
+    -_next_order(module: Module): int
   }
   class VideoLessonFactory <<ConcreteCreator>> C_FACTORY {
     #create_lesson(module, data): VideoLesson
@@ -127,6 +173,11 @@ package "courses" {
   class FileLessonFactory <<ConcreteCreator>> C_FACTORY {
     #create_lesson(module, data): FileLesson
   }
+  note bottom of LessonFactory
+    LESSON_FACTORIES = {video, text, file}
+    get_lesson_factory(lesson_type) обирає
+    фабрику за типом уроку
+  end note
 
   ' ---------- Тести модулів ----------
   enum GradingMode {
@@ -146,7 +197,10 @@ package "courses" {
     +title: str
     +pass_score: int
     +grading_mode: GradingMode
+    +get_duration(): int
+    +get_progress(enrollment: Enrollment): float
     +get_grading_strategy(): GradingStrategy
+    +get_max_score(): int
     +grade(attempt: QuizAttempt): void
   }
 
@@ -156,6 +210,7 @@ package "courses" {
     +text: str
     +type: QuestionType
     +points: int
+    +order: int
   }
 
   class AnswerOption {
@@ -165,24 +220,16 @@ package "courses" {
     +is_correct: bool
   }
 
-  ' ---------- Strategy ----------
-  interface GradingStrategy <<Strategy>> C_STRATEGY {
-    +grade(attempt: QuizAttempt): void
-  }
-  class AutoGradingStrategy <<ConcreteStrategy>> C_STRATEGY {
-    +grade(attempt: QuizAttempt): void
-  }
-  class ManualGradingStrategy <<ConcreteStrategy>> C_STRATEGY {
-    +grade(attempt: QuizAttempt): void
-  }
-
   class CourseService {
     +create_course(teacher: User, data: dict): Course
-    +add_module(course: Course, title: str): Module
+    +delete_course(course: Course): void
+    +add_module(course: Course, title: str, description: str): Module
     +add_lesson(module: Module, lesson_type: str, data: dict): Lesson
-    +add_quiz(module: Module, data: dict): Quiz
+    +update_lesson(lesson: Lesson, data: dict): Lesson
+    +add_quiz(module: Module, title: str, questions: list, pass_score: int, grading_mode: str): Quiz
     +submit_for_review(course: Course): void
-    -get_factory(lesson_type: str): LessonFactory
+    +ensure_editable(course: Course): void
+    +get_factory(lesson_type: str): LessonFactory
   }
 }
 
@@ -207,6 +254,10 @@ package "learning" {
     +progress: float
     +enrolled_at: datetime
     +completed_at: datetime
+    +completed_lesson_ids: set[int]
+    +passed_quiz_ids: set[int]
+    +calculate_progress(): float
+    +reset_progress_cache(): void
   }
 
   class LessonProgress {
@@ -221,9 +272,12 @@ package "learning" {
     +quiz: Quiz
     +student: User
     +score: int
+    +max_score: int
     +status: AttemptStatus
     +submitted_at: datetime
     +reviewed_by: User
+    +reviewed_at: datetime
+    +percent: float
   }
 
   class StudentAnswer {
@@ -232,7 +286,7 @@ package "learning" {
     +question: Question
     +selected_options: list[AnswerOption]
     +text_answer: str
-    +awarded_points: int
+    +awarded_points: int | None
   }
 
   class Certificate {
@@ -248,58 +302,99 @@ package "learning" {
     +course: Course
     +rating: int
     +comment: str
+    +created_at: datetime
   }
 
+  ' ---------- Strategy ----------
+  abstract class GradingStrategy <<Strategy>> C_STRATEGY {
+    +{abstract} grade(attempt: QuizAttempt): void
+  }
+  class AutoGradingStrategy <<ConcreteStrategy>> C_STRATEGY {
+    +grade(attempt: QuizAttempt): void
+  }
+  class ManualGradingStrategy <<ConcreteStrategy>> C_STRATEGY {
+    +grade(attempt: QuizAttempt): void
+  }
+  note bottom of GradingStrategy
+    GRADING_STRATEGIES = {auto, manual}
+    get_grading_strategy(grading_mode)
+    finalize_attempt(): бали -> PASSED / FAILED
+  end note
+
   ' ---------- Observer ----------
-  class LearningEvent {
-    +type: str
+  enum EventType {
+    LESSON_COMPLETED
+    QUIZ_PASSED
+    QUIZ_FAILED
+    QUIZ_PENDING_REVIEW
+    CERTIFICATE_ISSUED
+  }
+
+  class LearningEvent <<dataclass>> {
+    +type: EventType
     +enrollment: Enrollment
     +payload: dict
   }
 
   class LearningEventPublisher <<Observer: Subject>> C_OBSERVER {
-    -observers: list[LearningObserver]
+    -_observers: list[LearningObserver]
     +subscribe(observer: LearningObserver): void
     +unsubscribe(observer: LearningObserver): void
     +notify(event: LearningEvent): void
+    +observers: list[LearningObserver]
   }
 
-  interface LearningObserver <<Observer>> C_OBSERVER {
-    +update(event: LearningEvent): void
+  abstract class LearningObserver <<Observer>> C_OBSERVER {
+    +{abstract} update(event: LearningEvent): void
   }
   class ProgressObserver <<ConcreteObserver>> C_OBSERVER {
     +update(event: LearningEvent): void
   }
   class CertificateObserver <<ConcreteObserver>> C_OBSERVER {
+    -publisher: LearningEventPublisher
     +update(event: LearningEvent): void
   }
   class NotificationObserver <<ConcreteObserver>> C_OBSERVER {
     +update(event: LearningEvent): void
   }
-
-  class LearningService {
-    +complete_lesson(enrollment: Enrollment, lesson: Lesson): void
-    +submit_quiz(student: User, quiz: Quiz, answers: list): QuizAttempt
-    +review_attempt(teacher: User, attempt: QuizAttempt, points: dict): void
-  }
+  note bottom of LearningEventPublisher
+    learning_publisher підписує в LearningConfig.ready():
+    1) ProgressObserver  2) CertificateObserver
+    3) NotificationObserver (порядок важливий)
+  end note
 
   class EnrollmentService {
+    -payment_service: PaymentService
     +enroll(student: User, course: Course): Enrollment
   }
 
+  class LearningService {
+    -publisher: LearningEventPublisher
+    +complete_lesson(student: User, lesson: Lesson): Enrollment
+    +submit_quiz(student: User, quiz: Quiz, answers: dict): QuizAttempt
+    +review_attempt(teacher: User, attempt: QuizAttempt, points: dict): QuizAttempt
+    +rate_course(student: User, course: Course, rating: int, comment: str): Review
+    -_notify_attempt(attempt: QuizAttempt, enrollment: Enrollment): void
+  }
+
   class RecommendationService {
-    +recommend_for(student: User, limit: int): list[Course]
+    +recommend_for(student: User, limit: int = 4): list[Course]
   }
 }
 
 ' =====================================================================
 package "payments" {
+  enum PaymentStatus {
+    SUCCESS
+    FAILED
+  }
+
   class Payment {
     +id: int
     +student: User
     +course: Course
     +amount: Decimal
-    +status: str
+    +status: PaymentStatus
     +transaction_id: str
     +created_at: datetime
   }
@@ -311,29 +406,35 @@ package "payments" {
 
 ' =====================================================================
 package "reports" {
-  class Report {
+  class Report <<dataclass>> {
     +title: str
     +columns: list[str]
     +rows: list[list]
+    +date_from: date
+    +date_to: date
     +generated_at: datetime
   }
 
   abstract class ReportGenerator <<Template Method: AbstractClass>> C_TEMPLATE {
     +generate(date_from: date, date_to: date): Report
     #{abstract} get_title(): str
+    #{abstract} get_columns(): list[str]
     #{abstract} collect_data(date_from, date_to): QuerySet
     #{abstract} aggregate(data: QuerySet): list[list]
-    #build_report(rows: list[list]): Report
+    #build_report(rows, date_from, date_to): Report
+    #{static} period_filter(field, date_from, date_to): Q
   }
 
   class CoursePopularityReport <<ConcreteClass>> C_TEMPLATE
   class TeacherRatingReport <<ConcreteClass>> C_TEMPLATE
   class RevenueReport <<ConcreteClass>> C_TEMPLATE
-  class StudentPerformanceReport <<ConcreteClass>> C_TEMPLATE
+  class StudentPerformanceReport <<ConcreteClass>> C_TEMPLATE {
+    -teacher: User | None
+  }
 
   class ReportService {
-    -generators: dict[str, ReportGenerator]
-    +get_report(report_type: str, date_from: date, date_to: date): Report
+    +generators: dict[str, type[ReportGenerator]]
+    +get_report(report_type: str, date_from: date, date_to: date, **options): Report
   }
 }
 
@@ -345,13 +446,15 @@ Course "0..*" --> "1" User : teacher
 Course "0..*" --> "1" Category
 Course --> Level
 Course --> CourseStatus
+Lesson --> LessonType
 
 ' Composite
-CourseComponent <|.. Course
-CourseComponent <|.. Module
-CourseComponent <|.. Lesson
-CourseComponent <|.. Quiz
-Course "1" *-- "1..*" Module : modules
+CourseComponent <|-- CompositeComponent
+CompositeComponent <|-- Course
+CompositeComponent <|-- Module
+CourseComponent <|-- Lesson
+CourseComponent <|-- Quiz
+Course "1" *-- "0..*" Module : modules
 Module "1" *-- "0..*" Lesson : lessons
 Module "1" *-- "0..1" Quiz : quiz
 
@@ -362,7 +465,9 @@ Lesson <|-- FileLesson
 LessonFactory <|-- VideoLessonFactory
 LessonFactory <|-- TextLessonFactory
 LessonFactory <|-- FileLessonFactory
-LessonFactory ..> Lesson : creates
+VideoLessonFactory ..> VideoLesson : creates
+TextLessonFactory ..> TextLesson : creates
+FileLessonFactory ..> FileLesson : creates
 CourseService ..> LessonFactory : uses
 
 ' Quiz
@@ -372,38 +477,50 @@ Question --> QuestionType
 Quiz --> GradingMode
 
 ' Strategy
-Quiz o--> GradingStrategy : strategy
-GradingStrategy <|.. AutoGradingStrategy
-GradingStrategy <|.. ManualGradingStrategy
+Quiz ..> GradingStrategy : get_grading_strategy()
+GradingStrategy <|-- AutoGradingStrategy
+GradingStrategy <|-- ManualGradingStrategy
+GradingStrategy ..> QuizAttempt : grades
 
 ' learning
 Enrollment "0..*" --> "1" User : student
 Enrollment "0..*" --> "1" Course
 Enrollment --> EnrollmentStatus
 Enrollment "1" *-- "0..*" LessonProgress
+LessonProgress "0..*" --> "1" Lesson
 Enrollment "1" -- "0..1" Certificate
 QuizAttempt "0..*" --> "1" Quiz
+QuizAttempt "0..*" --> "1" User : student
 QuizAttempt --> AttemptStatus
 QuizAttempt "1" *-- "1..*" StudentAnswer
+StudentAnswer "0..*" --> "1" Question
+StudentAnswer "0..*" --> "0..*" AnswerOption : selected
 Review "0..*" --> "1" Course
+Review "0..*" --> "1" User : student
 
 ' Observer
 LearningEventPublisher o--> "0..*" LearningObserver : observers
-LearningObserver <|.. ProgressObserver
-LearningObserver <|.. CertificateObserver
-LearningObserver <|.. NotificationObserver
-LearningEventPublisher ..> LearningEvent
+LearningObserver <|-- ProgressObserver
+LearningObserver <|-- CertificateObserver
+LearningObserver <|-- NotificationObserver
+LearningEventPublisher ..> LearningEvent : notify
+LearningEvent --> EventType
+ProgressObserver ..> Enrollment : calculate_progress()
 CertificateObserver ..> Certificate : creates
-ProgressObserver ..> Enrollment : updates progress
+CertificateObserver --> LearningEventPublisher : CERTIFICATE_ISSUED
 
-' Services
-LearningService --> LearningEventPublisher : notify
+' Services (DI через конструктор)
+LearningService --> LearningEventPublisher : publisher
 LearningService ..> Quiz : grade()
-EnrollmentService --> PaymentService
+LearningService ..> Review : creates
+EnrollmentService --> PaymentService : payment_service
 EnrollmentService ..> Enrollment : creates
 PaymentService ..> Payment : creates
+Payment --> PaymentStatus
 Payment "0..*" --> "1" Course
+Payment "0..*" --> "1" User : student
 RecommendationService ..> Course
+
 
 ' Template Method
 ReportGenerator <|-- CoursePopularityReport
@@ -411,22 +528,25 @@ ReportGenerator <|-- TeacherRatingReport
 ReportGenerator <|-- RevenueReport
 ReportGenerator <|-- StudentPerformanceReport
 ReportGenerator ..> Report : builds
-ReportService o--> "1..*" ReportGenerator : generators
+ReportService o--> "4" ReportGenerator : generators
 
-' Звідки звіти беруть дані (collect_data)
+' Звідки звіти беруть дані (collect_data) — головне джерело кожного звіту
 CoursePopularityReport ..> Enrollment : reads
-CoursePopularityReport ..> Review : reads
-TeacherRatingReport ..> Course : reads
 TeacherRatingReport ..> Review : reads
-TeacherRatingReport ..> Enrollment : reads
 RevenueReport ..> Payment : reads
 StudentPerformanceReport ..> QuizAttempt : reads
-StudentPerformanceReport ..> LessonProgress : reads
+note bottom of StudentPerformanceReport
+  Джерела даних (collect_data):
+  популярність — Course, Enrollment, Review
+  рейтинг викладачів — User, Course, Enrollment, Review
+  фінанси — Payment
+  успішність — Course, Enrollment, QuizAttempt
+end note
 
 ' Легенда
 legend right
   |= Колір |= GoF-патерн |
-  |<back:#CFE2FF>      </back>| Composite (структура курсу) |
+  |<back:#CFE2FF>      </back>| Composite (структура курсу, прогрес) |
   |<back:#F3D9B1>      </back>| Factory Method (типи уроків) |
   |<back:#C9F0C9>      </back>| Strategy (оцінювання тестів) |
   |<back:#F8C8DC>      </back>| Observer (події навчання) |
