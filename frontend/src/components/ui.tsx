@@ -65,10 +65,10 @@ export function ProgressBar({ value, color }: { value: number; color?: string })
   return <div className="progress"><div style={{ width: `${Math.min(100, value)}%`, background: color }} /></div>
 }
 
-export function Modal({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+export function Modal({ title, onClose, children, wide }: { title: string; onClose: () => void; children: ReactNode; wide?: boolean }) {
   return (
-    <div className="modal-backdrop" onClick={onClose}>
-      <div className="modal" onClick={(e) => e.stopPropagation()}>
+    <div className="modal-backdrop">
+      <div className={`modal ${wide ? 'modal-wide' : ''}`}>
         <div className="row-between" style={{ marginBottom: 20 }}>
           <h2 style={{ fontSize: 24 }}>{title}</h2>
           <button className="icon-btn" onClick={onClose} aria-label="Закрити"><X size={18} /></button>

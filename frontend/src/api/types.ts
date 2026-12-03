@@ -222,3 +222,50 @@ export interface Report {
   date_to: string | null
   generated_at: string
 }
+
+// ---- teacher cabinet ----
+export type CourseStatus = 'draft' | 'on_review' | 'published' | 'rejected' | 'archived'
+
+export interface TeacherCourse {
+  id: number
+  title: string
+  description: string
+  level: Level
+  price: string
+  category: number
+  category_name: string
+  status: CourseStatus
+  status_display: string
+  rejection_reason: string
+  students_count: number
+  created_at: string
+  published_at: string | null
+  modules: ModuleOutline[]
+}
+
+export interface TeacherLesson {
+  id: number
+  module: number
+  lesson_type: LessonType
+  title: string
+  duration_min: number
+  order: number
+  content: { type: LessonType; video_url?: string; body?: string; file_url?: string; file_name?: string }
+}
+
+export interface QuestionDraft {
+  id?: number
+  text: string
+  type: 'single' | 'multiple' | 'open'
+  points: number
+  options: { id?: number; text: string; is_correct: boolean }[]
+}
+
+export interface TeacherQuiz {
+  id: number
+  module: number
+  title: string
+  pass_score: number
+  grading_mode: 'auto' | 'manual'
+  questions: QuestionDraft[]
+}

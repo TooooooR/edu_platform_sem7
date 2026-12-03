@@ -1,8 +1,7 @@
+import { lazy, Suspense } from 'react'
 import { Navigate, Route, Routes } from 'react-router-dom'
-import { Construction } from 'lucide-react'
 import CabinetLayout from './layouts/CabinetLayout'
 import PublicLayout, { ScrollManager } from './layouts/PublicLayout'
-import { Empty } from './components/ui'
 import Home from './pages/public/Home'
 import Catalog from './pages/public/Catalog'
 import CourseDetail from './pages/public/CourseDetail'
@@ -11,15 +10,20 @@ import Profile from './pages/Profile'
 import MyCourses from './pages/student/MyCourses'
 import CoursePlayer, { CourseOverview, LessonPage, QuizPage } from './pages/student/CoursePlayer'
 import { Certificates, Progress, Recommendations } from './pages/student/StudentPages'
+import TeacherCourses, { NewCourse } from './pages/teacher/TeacherCourses'
+import CourseEditor from './pages/teacher/CourseEditor'
+import { Loader } from './components/ui'
 
-function ComingSoon() {
-  return <div className="card"><Empty icon={Construction} title="Розділ у розробці" /></div>
-}
+// pages with charts (recharts) are loaded on demand to keep the main bundle small
+const Attempts = lazy(() => import('./pages/teacher/TeacherPages').then((m) => ({ default: m.Attempts })))
+const TeacherStats = lazy(() => import('./pages/teacher/TeacherPages').then((m) => ({ default: m.TeacherStats })))
+const Reports = lazy(() => import('./pages/admin/Reports'))
 
 export default function App() {
   return (
     <>
       <ScrollManager />
+      <Suspense fallback={<Loader />}>
       <Routes>
         {/* Guest: landing, catalog, course programme, auth */}
         <Route element={<PublicLayout />}>
@@ -48,19 +52,23 @@ export default function App() {
 
         {/* Teacher cabinet */}
         <Route path="teacher" element={<CabinetLayout role="teacher" />}>
-          <Route index element={<ComingSoon />} />
-          <Route path="*" element={<ComingSoon />} />
+          <Route index element={<TeacherCourses />} />
+          <Route path="courses/new" element={<NewCourse />} />
+          <Route path="courses/:id" element={<CourseEditor />} />
+          <Route path="attempts" element={<Attempts />} />
+          <Route path="stats" element={<TeacherStats />} />
           <Route path="profile" element={<Profile />} />
         </Route>
 
         {/* Administrator: reports (moderation and data — in Django Admin) */}
         <Route path="admin" element={<CabinetLayout role="admin" />}>
-          <Route index element={<ComingSoon />} />
+          <Route index element={<Reports />} />
           <Route path="profile" element={<Profile />} />
         </Route>
 
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
+      </Suspense>
     </>
   )
 }
