@@ -11,11 +11,11 @@ from common.api import IsStudent, IsTeacher
 from learning.serializers import EnrollmentSerializer, ReviewSerializer
 from learning.services import EnrollmentService, LearningService
 from users.models import User
-from users.serializers import UserShortSerializer
 
 from .models import Category, Course, Lesson, Module, Quiz
 from .serializers import (
-    CategorySerializer, CourseDetailSerializer, CourseListSerializer, TeacherCourseSerializer,
+    CategorySerializer, CourseDetailSerializer, CourseListSerializer, PublicTeacherSerializer,
+    TeacherCourseSerializer,
     TeacherLessonSerializer, TeacherModuleSerializer, TeacherQuizSerializer,
 )
 from .services import CourseService
@@ -34,7 +34,7 @@ class CategoryViewSet(viewsets.ReadOnlyModelViewSet):
 class TeacherListView(ListAPIView):
     """Teachers that have published courses (for the "search by teacher" filter)."""
 
-    serializer_class = UserShortSerializer
+    serializer_class = PublicTeacherSerializer
     pagination_class = None
     permission_classes = [permissions.AllowAny]
 

@@ -1,4 +1,4 @@
-from django.db.models import Prefetch
+from django.db.models import Avg, Prefetch
 from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework import mixins, permissions, status, viewsets
 from rest_framework.decorators import action
@@ -11,10 +11,13 @@ from courses.serializers import CourseListSerializer
 from reports.serializers import ReportQuerySerializer, ReportSerializer
 from reports.services import ReportService
 
-from .models import Certificate, Enrollment, QuizAttempt
+from users.models import User
+
+from .models import Certificate, Enrollment, QuizAttempt, Review
 from .serializers import (
     AttemptDetailSerializer, CertificateSerializer, EnrollmentDetailSerializer, EnrollmentSerializer,
-    LessonDetailSerializer, QuizSubmitSerializer, ReviewAttemptSerializer, StudentQuizSerializer,
+    LessonDetailSerializer, PlatformStatsSerializer, PublicReviewSerializer, QuizSubmitSerializer,
+    ReviewAttemptSerializer, StudentQuizSerializer,
 )
 from .services import LearningService, RecommendationService, get_enrollment
 
@@ -25,6 +28,36 @@ def check_content_access(user, course: Course):
     if course.teacher_id == user.pk or user.is_admin or user.is_staff:
         return None
     return get_enrollment(user, course)  # raises AccessDenied when not enrolled
+
+
+# ---------------------------------------------------------------------------
+# Public data for the landing page
+# ---------------------------------------------------------------------------
+class PlatformStatsView(APIView):
+    permission_classes = [permissions.AllowAny]
+
+    @extend_schema(responses=PlatformStatsSerializer)
+    def get(self, request):
+        published = Course.objects.filter(status=Course.Status.PUBLISHED)
+        avg = Review.objects.aggregate(avg=Avg('rating'))['avg']
+        return Response(PlatformStatsSerializer({
+            'courses': published.count(),
+            'teachers': published.values('teacher').distinct().count(),
+            'students': User.objects.filter(role=User.Role.STUDENT).count(),
+            'certificates': Certificate.objects.count(),
+            'avg_rating': round(avg, 1) if avg is not None else None,
+        }).data)
+
+
+class LatestReviewsView(mixins.ListModelMixin, viewsets.GenericViewSet):
+    """The newest reviews with a comment (landing page)."""
+
+    permission_classes = [permissions.AllowAny]
+    serializer_class = PublicReviewSerializer
+    pagination_class = None
+    filter_backends = []
+    queryset = (Review.objects.exclude(comment='').filter(course__status=Course.Status.PUBLISHED)
+                .select_related('student', 'course')[:9])
 
 
 # ---------------------------------------------------------------------------

@@ -25,6 +25,24 @@ class ReviewSerializer(serializers.ModelSerializer):
         read_only_fields = ['id', 'student', 'created_at']
 
 
+class PublicReviewSerializer(ReviewSerializer):
+    """Review with the course title (landing page)."""
+
+    course = serializers.CharField(source='course.title', read_only=True)
+    course_id = serializers.IntegerField(read_only=True)
+
+    class Meta(ReviewSerializer.Meta):
+        fields = ReviewSerializer.Meta.fields + ['course', 'course_id']
+
+
+class PlatformStatsSerializer(serializers.Serializer):
+    courses = serializers.IntegerField()
+    teachers = serializers.IntegerField()
+    students = serializers.IntegerField()
+    certificates = serializers.IntegerField()
+    avg_rating = serializers.FloatField(allow_null=True)
+
+
 class EnrollmentSerializer(serializers.ModelSerializer):
     """Learning history row: course, status, progress, certificate."""
 

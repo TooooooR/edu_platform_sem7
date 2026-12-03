@@ -1,3 +1,4 @@
+from django.db.models import Avg, Count
 from rest_framework import serializers
 
 from users.serializers import UserShortSerializer
@@ -9,6 +10,34 @@ class CategorySerializer(serializers.ModelSerializer):
     class Meta:
         model = Category
         fields = ['id', 'name', 'slug']
+
+
+class PublicTeacherSerializer(serializers.Serializer):
+    """Teacher card for the catalog filter and the landing page."""
+
+    id = serializers.IntegerField()
+    full_name = serializers.CharField(source='get_full_name')
+    courses_count = serializers.SerializerMethodField()
+    students_count = serializers.SerializerMethodField()
+    avg_rating = serializers.SerializerMethodField()
+    categories = serializers.SerializerMethodField()
+
+    @staticmethod
+    def _published(teacher):
+        return teacher.taught_courses.filter(status=Course.Status.PUBLISHED)
+
+    def get_courses_count(self, teacher) -> int:
+        return self._published(teacher).count()
+
+    def get_students_count(self, teacher) -> int:
+        return self._published(teacher).aggregate(n=Count('enrollments'))['n']
+
+    def get_avg_rating(self, teacher) -> float | None:
+        value = self._published(teacher).aggregate(avg=Avg('reviews__rating'))['avg']
+        return round(value, 1) if value is not None else None
+
+    def get_categories(self, teacher) -> list[str]:
+        return sorted(set(self._published(teacher).values_list('category__name', flat=True)))
 
 
 # ---------------------------------------------------------------------------
