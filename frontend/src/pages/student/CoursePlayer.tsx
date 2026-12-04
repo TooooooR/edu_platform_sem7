@@ -46,7 +46,15 @@ export default function CoursePlayer() {
   const { data: enrollment, loading, error, reload } = useFetch<EnrollmentDetail>(`/me/enrollments/${courseId}/`)
 
   if (loading && !enrollment) return <Loader />
-  if (error || !enrollment) return <ErrorBox message={error || 'Курс не знайдено'} />
+  if (error || !enrollment) {
+    return (
+      <div className="card">
+        <Empty title="Курс не знайдено" text="Можливо, ви ще не записані на цей курс або посилання застаріло.">
+          <Link to="/student" className="btn btn-primary">До моїх курсів</Link>
+        </Empty>
+      </div>
+    )
+  }
 
   const accent = accentFor(enrollment.course.id)
   const base = `/student/courses/${courseId}`

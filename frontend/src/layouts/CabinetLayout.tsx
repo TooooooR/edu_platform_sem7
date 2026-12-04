@@ -108,7 +108,7 @@ export default function CabinetLayout({ role }: { role: Role }) {
             <NavLink key={to} to={to} end={end} className="side-link"><Icon size={20} />{label}</NavLink>
           ))}
           {role === 'admin' && (
-            <a href="http://127.0.0.1:8000/admin/" target="_blank" rel="noreferrer" className="side-link">
+            <a href="/django-admin/" target="_blank" rel="noreferrer" className="side-link">
               <ExternalLink size={20} />Django Admin
             </a>
           )}

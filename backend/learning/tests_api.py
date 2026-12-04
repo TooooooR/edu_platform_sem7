@@ -121,3 +121,11 @@ class LandingApiTests(APITestCase):
 
         reviews = self.client.get('/api/reviews/latest/').data
         self.assertEqual([(r['course'], r['rating']) for r in reviews], [(course.title, 4)])
+
+
+class NotFoundMessageTests(APITestCase):
+    def test_not_found_is_localized(self):
+        self.client.force_authenticate(make_user('student@test.local'))
+        response = self.client.get('/api/me/enrollments/999/')
+        self.assertEqual(response.status_code, 404)
+        self.assertNotIn('Enrollment', str(response.data['detail']))

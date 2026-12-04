@@ -55,6 +55,7 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
+    'whitenoise.middleware.WhiteNoiseMiddleware',  # static files of Django Admin without a separate server
     'corsheaders.middleware.CorsMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
@@ -163,6 +164,8 @@ SPECTACULAR_SETTINGS = {
 
 # React dev server (Vite)
 CORS_ALLOWED_ORIGINS = env_list('CORS_ALLOWED_ORIGINS', 'http://localhost:5173')
+# Django Admin is opened through a proxy (Vite in development, nginx in Docker)
+CSRF_TRUSTED_ORIGINS = env_list('CSRF_TRUSTED_ORIGINS', 'http://localhost:5173,http://localhost:8080')
 
 # --------------------------------------------------------------------------
 # Internationalization
@@ -173,7 +176,7 @@ USE_I18N = True
 USE_TZ = True
 
 # --------------------------------------------------------------------------
-# Static & media files
+# Static & media files (in Docker: static via WhiteNoise, media via nginx)
 # --------------------------------------------------------------------------
 STATIC_URL = 'static/'
 STATIC_ROOT = BASE_DIR / 'staticfiles'

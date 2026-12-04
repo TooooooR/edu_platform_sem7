@@ -5,7 +5,8 @@ import type { PlatformStats, Report } from '../../api/types'
 import ReportView, { PeriodFilter, periodQuery } from '../../components/ReportView'
 import { ErrorBox, Loader } from '../../components/ui'
 
-const DJANGO_ADMIN = 'http://127.0.0.1:8000/admin/'
+// same origin: proxied to Django by Vite (development) or nginx (Docker)
+const DJANGO_ADMIN = '/django-admin/'
 
 /**
  * Administrator: reports built on the backend by the Template Method

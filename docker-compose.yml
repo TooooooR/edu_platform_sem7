@@ -1,3 +1,7 @@
+# Whole application: docker compose up --build  ->  http://localhost:8080
+# Values can be overridden in .env (see .env.example).
+name: edu_platform
+
 services:
   db:
     image: postgres:17
@@ -8,9 +12,48 @@ services:
       POSTGRES_USER: ${POSTGRES_USER:-edu_user}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-edu_password}
     ports:
-      - "${POSTGRES_PORT:-5432}:5432"
+      - "${POSTGRES_PORT:-5432}:5432"  # for DB clients (DBeaver, pgAdmin)
     volumes:
       - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  backend:
+    build: ./backend
+    container_name: edu_platform_backend
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:-docker-insecure-secret-key-change-me}
+      DJANGO_DEBUG: "0"
+      DJANGO_ALLOWED_HOSTS: localhost,127.0.0.1,backend
+      CSRF_TRUSTED_ORIGINS: http://localhost:${APP_PORT:-8080},http://127.0.0.1:${APP_PORT:-8080}
+      DB_ENGINE: postgres
+      POSTGRES_HOST: db
+      POSTGRES_PORT: "5432"
+      POSTGRES_DB: ${POSTGRES_DB:-edu_platform}
+      POSTGRES_USER: ${POSTGRES_USER:-edu_user}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-edu_password}
+      SEED_DEMO: ${SEED_DEMO:-1}
+    volumes:
+      - media_data:/app/media
+
+  frontend:
+    build: ./frontend
+    container_name: edu_platform_frontend
+    restart: unless-stopped
+    depends_on:
+      - backend
+    ports:
+      - "${APP_PORT:-8080}:80"
+    volumes:
+      - media_data:/usr/share/nginx/media:ro
 
 volumes:
   postgres_data:
+  media_data:

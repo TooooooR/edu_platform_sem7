@@ -1,7 +1,8 @@
 """API-layer helpers shared by all apps: role permissions and the exception handler."""
 
+from django.http import Http404
 from rest_framework import status
-from rest_framework.exceptions import APIException, PermissionDenied
+from rest_framework.exceptions import APIException, NotFound, PermissionDenied
 from rest_framework.permissions import BasePermission
 from rest_framework.views import exception_handler as drf_exception_handler
 
@@ -14,8 +15,11 @@ class BusinessRuleViolation(APIException):
 
 
 def exception_handler(exc, context):
-    """Translate service-layer exceptions into HTTP responses: AccessDenied -> 403, DomainError -> 400."""
-    if isinstance(exc, AccessDenied):
+    """Translate service-layer exceptions into HTTP responses: AccessDenied -> 403, DomainError -> 400.
+    Http404 gets the standard localized "not found" text instead of Django's English model message."""
+    if isinstance(exc, Http404):
+        exc = NotFound()
+    elif isinstance(exc, AccessDenied):
         exc = PermissionDenied(str(exc))
     elif isinstance(exc, DomainError):
         exc = BusinessRuleViolation(str(exc))

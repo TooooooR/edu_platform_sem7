@@ -22,7 +22,8 @@ api_urlpatterns = [
 ]
 
 urlpatterns = [
-    path('admin/', admin.site.urls),
+    # /admin is the React admin cabinet, so Django Admin lives on its own path
+    path('django-admin/', admin.site.urls),
     path('api/', include(api_urlpatterns)),
     # API documentation (Swagger UI)
     path('api/schema/', SpectacularAPIView.as_view(), name='schema'),
