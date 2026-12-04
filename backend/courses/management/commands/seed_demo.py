@@ -10,16 +10,17 @@ Dates are spread over the last months so that reports by period have data.
     python manage.py seed_demo           # only if the database has no demo data yet
     python manage.py seed_demo --reset   # delete previous demo data and create it again
 
-All demo users have the password `demo12345`.
+All demo users get the password from DEMO_PASSWORD in the .env file.
 """
 
+import os
 import random
 from datetime import timedelta
 from decimal import Decimal
 
 from django.contrib.auth import get_user_model
 from django.core.files.base import ContentFile
-from django.core.management.base import BaseCommand
+from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 from django.utils import timezone
 
@@ -38,7 +39,6 @@ from .demo_data import (
 User = get_user_model()
 
 DEMO_DOMAIN = 'edu.local'
-DEMO_PASSWORD = 'demo12345'
 SAMPLE_VIDEO = 'https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4'
 REVIEW_RATINGS, REVIEW_WEIGHTS = [5, 4, 3, 2], [6, 4, 2, 1]
 
@@ -51,6 +51,9 @@ class Command(BaseCommand):
 
     @transaction.atomic
     def handle(self, *args, **options):
+        self.password = os.getenv('DEMO_PASSWORD')
+        if not self.password:
+            raise CommandError('Set DEMO_PASSWORD in the .env file (see README)')
         random.seed(42)  # same data on every run
         self.now = timezone.now()
 
@@ -99,7 +102,7 @@ class Command(BaseCommand):
             f'{len(categories)} categories, {len(courses)} courses ({len(published)} published), '
             f'{Enrollment.objects.count()} enrollments, {QuizAttempt.objects.count()} quiz attempts, '
             f'{Certificate.objects.count()} certificates, {Review.objects.count()} reviews.'))
-        self.stdout.write(f'Login: {admin.email} / {DEMO_PASSWORD} (all demo users share this password)')
+        self.stdout.write(f'Admin: {admin.email} (all demo users have the password DEMO_PASSWORD from .env)')
 
     # ------------------------------------------------------------------
     def _reset(self):
@@ -115,7 +118,7 @@ class Command(BaseCommand):
 
     def _create_user(self, login, first_name, last_name, role, **extra):
         return User.objects.create_user(
-            email=f'{login}@{DEMO_DOMAIN}', password=DEMO_PASSWORD,
+            email=f'{login}@{DEMO_DOMAIN}', password=self.password,
             first_name=first_name, last_name=last_name, role=role, **extra)
 
     def _days_ago(self, days: float):

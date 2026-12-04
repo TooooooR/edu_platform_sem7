@@ -173,8 +173,6 @@
 .role-switch { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 5px; background: var(--bg); border-radius: 999px; }
 .role-switch button { height: 40px; border-radius: 999px; border: none; background: none; font-weight: 600; cursor: pointer; color: var(--muted); }
 .role-switch button.active { background: var(--surface); color: var(--text); box-shadow: var(--shadow); }
-.demo-logins { margin-top: 24px; padding: 16px; border-radius: var(--radius-sm); background: var(--bg); font-size: 13px; color: var(--muted); }
-.demo-logins button { background: none; border: none; padding: 0; color: var(--primary); cursor: pointer; font-size: 13px; }
 
 @media (max-width: 1100px) {
   .carousel-track > * { flex-basis: calc((100% - 2 * 20px) / 3); }

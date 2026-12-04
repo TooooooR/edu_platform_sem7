@@ -20,9 +20,9 @@ def wait_for_database(timeout: int = 60) -> None:
     params = {
         'host': os.getenv('POSTGRES_HOST', 'db'),
         'port': os.getenv('POSTGRES_PORT', '5432'),
-        'dbname': os.getenv('POSTGRES_DB', 'edu_platform'),
-        'user': os.getenv('POSTGRES_USER', 'edu_user'),
-        'password': os.getenv('POSTGRES_PASSWORD', ''),
+        'dbname': os.environ['POSTGRES_DB'],
+        'user': os.environ['POSTGRES_USER'],
+        'password': os.environ['POSTGRES_PASSWORD'],
     }
     deadline = time.monotonic() + timeout
     while True:

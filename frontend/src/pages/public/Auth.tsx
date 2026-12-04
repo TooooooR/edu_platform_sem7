@@ -4,13 +4,6 @@ import { errorMessage } from '../../api/client'
 import { cabinetPath, useAuth } from '../../auth/AuthContext'
 import { ErrorBox } from '../../components/ui'
 
-// Accounts created by `python manage.py seed_demo` (password demo12345)
-const DEMO_ACCOUNTS = [
-  { label: 'Студент', email: 'sofiia.tkachenko@edu.local' },
-  { label: 'Викладач', email: 'andrii.melnyk@edu.local' },
-  { label: 'Адмін', email: 'admin@edu.local' },
-]
-
 export function Login() {
   const { login } = useAuth()
   const navigate = useNavigate()
@@ -54,15 +47,6 @@ export function Login() {
         <p className="center small muted" style={{ marginTop: 20 }}>
           Немає акаунта? <Link to="/register" className="accent-text">Зареєструватися</Link>
         </p>
-        <div className="demo-logins">
-          Демо-акаунти (пароль <b>demo12345</b>):{' '}
-          {DEMO_ACCOUNTS.map((a, i) => (
-            <span key={a.email}>
-              {i > 0 && ' · '}
-              <button type="button" onClick={() => { setEmail(a.email); setPassword('demo12345') }}>{a.label}</button>
-            </span>
-          ))}
-        </div>
       </div>
     </div>
   )

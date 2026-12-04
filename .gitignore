@@ -1,8 +1,3 @@
-# Claude Code (локальні файли, не для репозиторію)
-CLAUDE.md
-CLAUDE.local.md
-.claude/
-
 # Python / Django
 __pycache__/
 *.py[cod]
@@ -20,7 +15,6 @@ htmlcov/
 # Секрети та змінні оточення
 .env
 .env.*
-!.env.example
 
 # Node / React
 node_modules/

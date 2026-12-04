@@ -1,8 +1,8 @@
 """
 Django settings for the edu_platform_sem7 project.
 
-Sensitive and environment-specific values are read from the `.env` file
-(see `.env.example` in the repository root).
+Secrets and environment-specific values are read from the `.env` file in the
+repository root (it is not stored in git, see README). Secrets have no defaults.
 """
 
 import os
@@ -10,6 +10,7 @@ import sys
 from datetime import timedelta
 from pathlib import Path
 
+from django.core.exceptions import ImproperlyConfigured
 from dotenv import load_dotenv
 
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -26,11 +27,19 @@ def env_list(name: str, default: str = '') -> list[str]:
     return [item.strip() for item in os.getenv(name, default).split(',') if item.strip()]
 
 
+def env_required(name: str) -> str:
+    """A secret: must be set in .env (or the environment), there is no default value."""
+    value = os.getenv(name)
+    if not value:
+        raise ImproperlyConfigured(f'Set {name} in the .env file (see README)')
+    return value
+
+
 # --------------------------------------------------------------------------
 # Core
 # --------------------------------------------------------------------------
-SECRET_KEY = os.getenv('DJANGO_SECRET_KEY', 'dev-insecure-secret-key-change-me')
-DEBUG = env_bool('DJANGO_DEBUG', True)
+SECRET_KEY = env_required('DJANGO_SECRET_KEY')
+DEBUG = env_bool('DJANGO_DEBUG', False)
 ALLOWED_HOSTS = env_list('DJANGO_ALLOWED_HOSTS', 'localhost,127.0.0.1')
 
 INSTALLED_APPS = [
@@ -92,9 +101,9 @@ if os.getenv('DB_ENGINE', 'postgres') == 'postgres':
     DATABASES = {
         'default': {
             'ENGINE': 'django.db.backends.postgresql',
-            'NAME': os.getenv('POSTGRES_DB', 'edu_platform'),
-            'USER': os.getenv('POSTGRES_USER', 'edu_user'),
-            'PASSWORD': os.getenv('POSTGRES_PASSWORD', 'edu_password'),
+            'NAME': env_required('POSTGRES_DB'),
+            'USER': env_required('POSTGRES_USER'),
+            'PASSWORD': env_required('POSTGRES_PASSWORD'),
             'HOST': os.getenv('POSTGRES_HOST', 'localhost'),
             'PORT': os.getenv('POSTGRES_PORT', '5432'),
         }

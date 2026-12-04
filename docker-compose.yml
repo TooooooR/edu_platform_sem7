@@ -1,5 +1,6 @@
 # Whole application: docker compose up --build  ->  http://localhost:8080
-# Values can be overridden in .env (see .env.example).
+# Secrets (database password, Django secret key) are taken from the local .env file,
+# which is not stored in git (see README). Without them compose refuses to start.
 name: edu_platform
 
 services:
@@ -8,9 +9,9 @@ services:
     container_name: edu_platform_db
     restart: unless-stopped
     environment:
-      POSTGRES_DB: ${POSTGRES_DB:-edu_platform}
-      POSTGRES_USER: ${POSTGRES_USER:-edu_user}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-edu_password}
+      POSTGRES_DB: ${POSTGRES_DB:?Set POSTGRES_DB in the .env file (see README)}
+      POSTGRES_USER: ${POSTGRES_USER:?Set POSTGRES_USER in the .env file (see README)}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in the .env file (see README)}
     ports:
       - "${POSTGRES_PORT:-5432}:5432"  # for DB clients (DBeaver, pgAdmin)
     volumes:
@@ -29,17 +30,18 @@ services:
       db:
         condition: service_healthy
     environment:
-      DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:-docker-insecure-secret-key-change-me}
+      DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:?Set DJANGO_SECRET_KEY in the .env file (see README)}
       DJANGO_DEBUG: "0"
       DJANGO_ALLOWED_HOSTS: localhost,127.0.0.1,backend
       CSRF_TRUSTED_ORIGINS: http://localhost:${APP_PORT:-8080},http://127.0.0.1:${APP_PORT:-8080}
       DB_ENGINE: postgres
       POSTGRES_HOST: db
       POSTGRES_PORT: "5432"
-      POSTGRES_DB: ${POSTGRES_DB:-edu_platform}
-      POSTGRES_USER: ${POSTGRES_USER:-edu_user}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-edu_password}
+      POSTGRES_DB: ${POSTGRES_DB:?Set POSTGRES_DB in the .env file (see README)}
+      POSTGRES_USER: ${POSTGRES_USER:?Set POSTGRES_USER in the .env file (see README)}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in the .env file (see README)}
       SEED_DEMO: ${SEED_DEMO:-1}
+      DEMO_PASSWORD: ${DEMO_PASSWORD:-}  # password of demo users, needed only for seeding
     volumes:
       - ./backend/media:/app/media  # uploaded lesson files, same folder as in local development
 

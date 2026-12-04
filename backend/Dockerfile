@@ -13,8 +13,8 @@ RUN pip install -r requirements.txt
 
 COPY . .
 
-# static files are collected at build time (no database needed)
-RUN DJANGO_SECRET_KEY=build-only python manage.py collectstatic --noinput
+# static files are collected at build time (no database and no real secrets needed)
+RUN DJANGO_SECRET_KEY=build-only DB_ENGINE=sqlite python manage.py collectstatic --noinput
 
 EXPOSE 8000
 
