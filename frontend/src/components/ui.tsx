@@ -1,7 +1,7 @@
 // Small reusable UI pieces.
 import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
-import { BookOpen, Code2, GraduationCap, Megaphone, Palette, Star, X, type LucideIcon } from 'lucide-react'
+import { BookOpen, Code2, Cpu, GraduationCap, Languages, Megaphone, Palette, Star, X, type LucideIcon } from 'lucide-react'
 import { accentFor, initials } from '../utils/format'
 
 export function Logo({ to = '/' }: { to?: string }) {
@@ -83,6 +83,8 @@ const CATEGORY_ICONS: Record<string, LucideIcon> = {
   programming: Code2,
   marketing: Megaphone,
   design: Palette,
+  languages: Languages,
+  microcontrollers: Cpu,
 }
 
 export function categoryIcon(slug: string): LucideIcon {

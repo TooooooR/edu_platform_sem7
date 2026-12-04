@@ -110,15 +110,19 @@ class LandingApiTests(APITestCase):
         course = make_course(teacher, modules=1)
         EnrollmentService().enroll(student, course)
         Review.objects.create(student=student, course=course, rating=4, comment='Корисно')
+        other = make_user('other@test.local')
+        EnrollmentService().enroll(other, course)
+        Review.objects.create(student=other, course=course, rating=2, comment='Не сподобалось')
 
         stats = self.client.get('/api/stats/').data
         self.assertEqual((stats['courses'], stats['teachers'], stats['students'], stats['avg_rating']),
-                         (1, 1, 1, 4.0))
+                         (1, 1, 2, 3.0))
 
         teachers = self.client.get('/api/teachers/').data
         self.assertEqual(teachers[0]['courses_count'], 1)
-        self.assertEqual(teachers[0]['students_count'], 1)
+        self.assertEqual(teachers[0]['students_count'], 2)
 
+        # only positive reviews reach the landing page
         reviews = self.client.get('/api/reviews/latest/').data
         self.assertEqual([(r['course'], r['rating']) for r in reviews], [(course.title, 4)])
 

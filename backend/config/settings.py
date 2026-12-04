@@ -85,15 +85,16 @@ TEMPLATES = [
 WSGI_APPLICATION = 'config.wsgi.application'
 
 # --------------------------------------------------------------------------
-# Database: SQLite by default, PostgreSQL when DB_ENGINE=postgres
+# Database: PostgreSQL (the one from docker-compose.yml: `docker compose up -d db`).
+# DB_ENGINE=sqlite switches to a local file database (no server needed).
 # --------------------------------------------------------------------------
-if os.getenv('DB_ENGINE', 'sqlite') == 'postgres':
+if os.getenv('DB_ENGINE', 'postgres') == 'postgres':
     DATABASES = {
         'default': {
             'ENGINE': 'django.db.backends.postgresql',
             'NAME': os.getenv('POSTGRES_DB', 'edu_platform'),
             'USER': os.getenv('POSTGRES_USER', 'edu_user'),
-            'PASSWORD': os.getenv('POSTGRES_PASSWORD', ''),
+            'PASSWORD': os.getenv('POSTGRES_PASSWORD', 'edu_password'),
             'HOST': os.getenv('POSTGRES_HOST', 'localhost'),
             'PORT': os.getenv('POSTGRES_PORT', '5432'),
         }

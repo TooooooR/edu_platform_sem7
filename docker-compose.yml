@@ -41,7 +41,7 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-edu_password}
       SEED_DEMO: ${SEED_DEMO:-1}
     volumes:
-      - media_data:/app/media
+      - ./backend/media:/app/media  # uploaded lesson files, same folder as in local development
 
   frontend:
     build: ./frontend
@@ -52,8 +52,7 @@ services:
     ports:
       - "${APP_PORT:-8080}:80"
     volumes:
-      - media_data:/usr/share/nginx/media:ro
+      - ./backend/media:/usr/share/nginx/media:ro
 
 volumes:
   postgres_data:
-  media_data:

@@ -1,6 +1,7 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import {
-  Award, BookOpen, ChevronRight, Code2, Globe, GraduationCap, Megaphone, Palette, Quote, Star, Users,
+  Award, BookOpen, ChevronLeft, ChevronRight, Code2, Globe, GraduationCap, Megaphone, Palette, Quote, Star, Users,
 } from 'lucide-react'
 import { useFetch } from '../../api/useFetch'
 import type { CourseListItem, Paginated, PlatformStats, PublicReview, Teacher } from '../../api/types'
@@ -17,7 +18,7 @@ const FLOATING_ICONS = [
   { Icon: Award, style: { right: '6%', top: 300 } },
 ]
 
-function Hero({ teachers }: { teachers: Teacher[] }) {
+function Hero() {
   return (
     <section className="hero">
       {FLOATING_ICONS.map(({ Icon, style }, i) => (
@@ -26,26 +27,37 @@ function Hero({ teachers }: { teachers: Teacher[] }) {
       <div className="hero-content">
         <h1>Онлайн-курси, які доводять до <span className="accent-text">результату</span></h1>
         <p className="hero-sub">
-          Програмування, дизайн і маркетинг від викладачів-практиків. Відеолекції, тести після кожного
-          модуля та сертифікат, коли курс завершено.
+          Програмування, дизайн, маркетинг, мови та мікроконтролери від викладачів-практиків. Відеолекції,
+          тести після кожного модуля та сертифікат, коли курс завершено.
         </p>
-        <div className="row" style={{ justifyContent: 'center' }}>
-          <Link to="/catalog" className="btn btn-primary btn-lg">Обрати курс <ChevronRight size={18} /></Link>
-          <Link to="/register" className="btn btn-outline btn-lg">Спробувати безкоштовно</Link>
-        </div>
-      </div>
-      <div className="hero-teachers">
-        {teachers.slice(0, 5).map((t) => (
-          <div key={t.id} className="teacher-photo" style={{ ['--c' as string]: accentFor(t.id).main }}>
-            {initials(t.full_name)}
-          </div>
-        ))}
+        <Link to="/catalog" className="btn btn-primary btn-lg hero-cta">Обрати курс <ChevronRight size={18} /></Link>
       </div>
     </section>
   )
 }
 
+/** Teachers carousel: one row, arrows and swipe/scroll, best rated first. */
 function TeachersSection({ teachers }: { teachers: Teacher[] }) {
+  const track = useRef<HTMLDivElement>(null)
+  const [canPrev, setCanPrev] = useState(false)
+  const [canNext, setCanNext] = useState(false)
+  const sorted = [...teachers].sort((a, b) => (b.avg_rating ?? 0) - (a.avg_rating ?? 0) || b.students_count - a.students_count)
+
+  const updateArrows = useCallback(() => {
+    const el = track.current
+    if (!el) return
+    setCanPrev(el.scrollLeft > 12)
+    setCanNext(el.scrollLeft + el.clientWidth < el.scrollWidth - 12)
+  }, [])
+
+  useEffect(() => {
+    updateArrows()
+    window.addEventListener('resize', updateArrows)
+    return () => window.removeEventListener('resize', updateArrows)
+  }, [updateArrows, teachers])
+
+  const scroll = (direction: 1 | -1) => track.current?.scrollBy({ left: direction * track.current.clientWidth, behavior: 'smooth' })
+
   return (
     <section className="section" id="teachers">
       <div className="container">
@@ -54,21 +66,33 @@ function TeachersSection({ teachers }: { teachers: Teacher[] }) {
           <h2>Навчайтеся у практиків</h2>
           <p>Кожен викладач веде курси з тієї сфери, у якій працює щодня.</p>
         </div>
-        <div className="grid-3">
-          {teachers.map((t) => (
-            <Link key={t.id} to={`/catalog?teacher=${t.id}`} className="card teacher-card">
-              <div className="teacher-photo card-photo" style={{ ['--c' as string]: accentFor(t.id).main }}>
-                {initials(t.full_name)}
-              </div>
-              <h3>{t.full_name}</h3>
-              <div className="tags">{t.categories.map((c) => <span key={c} className="badge">{c}</span>)}</div>
-              <div className="meta">
-                <span><BookOpen size={15} />{t.courses_count} {plural(t.courses_count, ['курс', 'курси', 'курсів'])}</span>
-                <span><Users size={15} />{t.students_count} {plural(t.students_count, ['студент', 'студенти', 'студентів'])}</span>
-                {t.avg_rating !== null && <span><Star size={15} />{t.avg_rating}</span>}
-              </div>
-            </Link>
-          ))}
+        <div className="carousel">
+          {canPrev && (
+            <button className="carousel-arrow prev" onClick={() => scroll(-1)} aria-label="Попередні викладачі">
+              <ChevronLeft size={22} />
+            </button>
+          )}
+          <div className="carousel-track" ref={track} onScroll={updateArrows}>
+            {sorted.map((t) => (
+              <Link key={t.id} to={`/catalog?teacher=${t.id}`} className="card teacher-card">
+                <div className="teacher-photo card-photo" style={{ ['--c' as string]: accentFor(t.id).main }}>
+                  {initials(t.full_name)}
+                </div>
+                <h3>{t.full_name}</h3>
+                <div className="tags">{t.categories.map((c) => <span key={c} className="badge">{c}</span>)}</div>
+                <div className="meta">
+                  <span><BookOpen size={15} />{t.courses_count} {plural(t.courses_count, ['курс', 'курси', 'курсів'])}</span>
+                  <span><Users size={15} />{t.students_count} {plural(t.students_count, ['студент', 'студенти', 'студентів'])}</span>
+                  {t.avg_rating !== null && <span><Star size={15} />{t.avg_rating}</span>}
+                </div>
+              </Link>
+            ))}
+          </div>
+          {canNext && (
+            <button className="carousel-arrow next" onClick={() => scroll(1)} aria-label="Наступні викладачі">
+              <ChevronRight size={22} />
+            </button>
+          )}
         </div>
       </div>
     </section>
@@ -164,7 +188,7 @@ export default function Home() {
 
   return (
     <>
-      <Hero teachers={teachers.data ?? []} />
+      <Hero />
       {teachers.loading ? <Loader /> : <TeachersSection teachers={teachers.data ?? []} />}
       {stats.data && <ResultsSection stats={stats.data} />}
       {courses.data && <PopularCourses courses={courses.data.results.slice(0, 6)} />}

@@ -66,6 +66,7 @@ function Header() {
 }
 
 function Footer() {
+  const { data: categories } = useFetch<Category[]>('/categories/')
   return (
     <footer className="footer">
       <div className="container">
@@ -73,7 +74,8 @@ function Footer() {
           <div className="stack">
             <Logo />
             <p style={{ maxWidth: 320 }}>
-              Платформа онлайн-освіти: курси з програмування, дизайну та маркетингу від викладачів-практиків.
+              Платформа онлайн-освіти: курси з програмування, дизайну, маркетингу, мов і мікроконтролерів
+              від викладачів-практиків.
               Тести після кожного модуля та сертифікат після завершення.
             </p>
           </div>
@@ -81,9 +83,9 @@ function Footer() {
             <h4>Навчання</h4>
             <ul>
               <li><Link to="/catalog">Каталог курсів</Link></li>
-              <li><Link to="/catalog?category=programming">Програмування</Link></li>
-              <li><Link to="/catalog?category=design">Дизайн</Link></li>
-              <li><Link to="/catalog?category=marketing">Маркетинг</Link></li>
+              {categories?.map((c) => (
+                <li key={c.id}><Link to={`/catalog?category=${c.slug}`}>{c.name}</Link></li>
+              ))}
             </ul>
           </div>
           <div>
@@ -105,8 +107,7 @@ function Footer() {
           </div>
         </div>
         <div className="footer-bottom">
-          <span>© {new Date().getFullYear()} EduHub. Курсовий проєкт, НУ «Львівська політехніка».</span>
-          <span>Оплата на платформі імітується.</span>
+          <span>© {new Date().getFullYear()} EduHub</span>
         </div>
       </div>
     </footer>

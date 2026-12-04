@@ -50,14 +50,15 @@ class PlatformStatsView(APIView):
 
 
 class LatestReviewsView(mixins.ListModelMixin, viewsets.GenericViewSet):
-    """The newest reviews with a comment (landing page)."""
+    """Landing page: the 6 newest positive reviews (rating 4+) with a comment."""
 
     permission_classes = [permissions.AllowAny]
     serializer_class = PublicReviewSerializer
     pagination_class = None
     filter_backends = []
-    queryset = (Review.objects.exclude(comment='').filter(course__status=Course.Status.PUBLISHED)
-                .select_related('student', 'course')[:9])
+    queryset = (Review.objects.exclude(comment='')
+                .filter(rating__gte=4, course__status=Course.Status.PUBLISHED)
+                .select_related('student', 'course')[:6])
 
 
 # ---------------------------------------------------------------------------
