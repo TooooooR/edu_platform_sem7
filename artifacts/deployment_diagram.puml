@@ -1,0 +1,87 @@
+@startuml deployment_diagram
+title Діаграма розгортання — Система онлайн-освіти EduHub
+
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam roundCorner 12
+skinparam ArrowColor #3A3F55
+skinparam node {
+  BackgroundColor #F5F9FF
+  BorderColor #3A6EA5
+}
+skinparam component {
+  BackgroundColor #FFFFFF
+  BorderColor #3A6EA5
+}
+skinparam database {
+  BackgroundColor #E8F5E9
+  BorderColor #2E7D32
+}
+skinparam folder {
+  BackgroundColor #FFF8E1
+  BorderColor #B8860B
+}
+skinparam file {
+  BackgroundColor #FDECEA
+  BorderColor #C62828
+}
+
+node "Комп'ютер користувача" as client {
+  component "Веббраузер\nReact SPA (TypeScript)\nгість / студент / викладач / адмін" as spa
+}
+
+node "Сервер: Docker Compose (проєкт edu_platform)" as host {
+
+  node "Контейнер frontend\nnginx 1.29" as nginx_node {
+    component "Статичні файли React\n(збірка Vite: index.html, /assets)" as static_react
+    component "Reverse proxy\n/api, /django-admin, /static" as proxy
+  }
+
+  node "Контейнер backend\nPython 3.14" as backend_node {
+    component "gunicorn\n(WSGI-сервер, 3 процеси)" as gunicorn
+    component "Django + Django REST Framework\nREST API /api (JWT)\nзастосунки: users, courses, learning,\npayments, reports" as django
+    component "Django Admin\n/django-admin" as djadmin
+    component "WhiteNoise\nстатика адмінки /static" as whitenoise
+    component "docker_entrypoint.py\nочікування БД → migrate → seed_demo" as entrypoint
+  }
+
+  node "Контейнер db" as db_node {
+    database "PostgreSQL 17\nбаза edu_platform" as postgres
+  }
+
+  folder "Docker volume\npostgres_data" as pgdata
+  folder "Папка backend/media\n(файли уроків)" as media
+}
+
+file ".env\n(секрети: пароль БД,\nсекретний ключ Django)\nне зберігається в git" as envfile
+
+actor "Розробник\n(DBeaver / pgAdmin)" as dba
+
+' ---------- зв'язки ----------
+spa --> static_react : HTTP :8080\nсторінки й скрипти
+spa --> proxy : HTTP :8080\nJSON-запити /api
+proxy --> gunicorn : HTTP backend:8000
+proxy ..> media : /media/*\n(лише читання)
+gunicorn --> django
+django -- djadmin
+django -- whitenoise
+entrypoint ..> django : запуск
+django --> postgres : SQL (psycopg)\ndb:5432
+django --> media : запис завантажених\nфайлів уроків
+postgres --> pgdata : дані на диску
+envfile ..> host : змінні оточення\nдля всіх контейнерів
+dba --> postgres : :5432
+
+note right of host
+  Запуск: docker compose up --build
+  Сайт: http://localhost:8080
+  Без .env контейнери не стартують.
+end note
+
+note bottom of client
+  Режим розробки: Vite dev server (:5173) +
+  Django runserver (:8000) підключаються
+  до тієї самої бази PostgreSQL у Docker.
+end note
+
+@enduml
